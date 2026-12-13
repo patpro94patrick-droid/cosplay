@@ -44,7 +44,21 @@ const judgeUids = () => judgeSlots().map(j => j.uid || null);
 const isAdmin = () => !!AUTH_USER && ROLE === 'admin';
 const isJudge = () => !!AUTH_USER && ROLE === 'judge' && Number.isInteger(JUDGE_INDEX) && JUDGE_INDEX >= 0 && JUDGE_INDEX < judgeCount() && judgeUids()[JUDGE_INDEX] === AUTH_USER.uid;
 const initials = n => String(n || '').split(/\s+/).slice(0, 2).map(v => v[0] || '').join('').toUpperCase();
-const membersOf = p => String(p.members || '').split(/[,\n]/).map(s => s.trim()).filter(Boolean);
+/* Participants: each team member with their own character. Older entries only have a comma-separated "members" text, which still works. */
+const participantsOf = p => {
+  const arr = Array.isArray(p.participants) ? p.participants : Object.values(p.participants || {});
+  const list = arr.filter(x => x && x.name).map(x => ({ name: String(x.name), character: String(x.character || '') }));
+  return list.length ? list : String(p.members || '').split(/[,\n]/).map(s => s.trim()).filter(Boolean).map(name => ({ name, character: '' }));
+};
+const membersOf = p => participantsOf(p).map(x => x.name);
+const partLine = x => x.character ? `${x.name} (${x.character})` : x.name;
+const membersText = p => participantsOf(p).map(partLine).join('; ');
+const membersHtml = p => participantsOf(p).map(x => esc(partLine(x))).join('<br>');
+const musicHtml = m => /^https?:\/\//i.test(m || '') ? `<a href="${esc(m)}" target="_blank" rel="noopener">${esc(m)}</a>` : esc(m || '');
+const participantRow = (x = {}) => `<div class="part-row"><input class="p-name" placeholder="Participant name" maxlength="100" value="${esc(x.name || '')}" aria-label="Participant name"><input class="p-char" placeholder="Their character and series" maxlength="120" value="${esc(x.character || '')}" aria-label="Participant character"><button type="button" class="ghost danger" onclick="this.parentElement.remove()" aria-label="Remove participant">✕</button></div>`;
+const participantsBox = (id, list) => `<div class="part-box"><label>Participants and their own characters (teams)</label><p class="muted">Add each member with the character they play. Leave empty for solo entries.</p><div id="${id}-rows">${list.map(participantRow).join('')}</div><button type="button" class="ghost" onclick="addParticipantRow('${id}')">+ Add participant</button></div>`;
+function addParticipantRow(id) { const rows = $('#' + id + '-rows'); if (!rows) return; rows.insertAdjacentHTML('beforeend', participantRow()); rows.lastElementChild.querySelector('input').focus(); }
+const readParticipants = id => [...document.querySelectorAll('#' + id + '-rows .part-row')].map(r => ({ name: r.querySelector('.p-name').value.trim(), character: r.querySelector('.p-char').value.trim() })).filter(x => x.name || x.character);
 const typeLabel = p => p.type === 'team' ? 'Team' + (membersOf(p).length ? ' of ' + membersOf(p).length : '') : 'Solo';
 const subtitle = p => [`No. ${p.no}`, typeLabel(p), p.character ? 'as ' + p.character : ''].filter(Boolean).join(' · ');
 const typeTag = p => `<span class="tag ${p.type === 'team' ? 'team' : 'solo'}">${p.type === 'team' ? 'TEAM' : 'SOLO'}</span>`;
@@ -129,7 +143,7 @@ function leaderboardView() {
   }).join('');
   const chips = x => `<span class="chips">${x.judgeDone.map((d, i) => `<span class="jc ${d ? 'on' : ''}">J${i + 1}</span>`).join('')}</span>`;
   const detail = x => {
-    const mem = x.type === 'team' && membersOf(x).length ? `<p class="team-members muted">Team members: ${membersOf(x).map(esc).join(', ')}</p>` : '';
+    const mem = x.type === 'team' && membersOf(x).length ? `<p class="team-members muted">Team members:<br>${membersHtml(x)}</p>` : '';
     return `<details class="bd" ${openIds.has(x.id) ? 'open' : ''} ontoggle="keepOpen('${x.id}',this.open)"><summary>Score breakdown</summary><div class="bd-body">${mem}${CRITERIA.map((cr, i) => `<div class="crit-bar"><span>${esc(cr.name)}</span><span class="track"><i style="width:${x.criteriaAvg[i] / cr.max * 100}%"></i></span><b>${fmt(x.criteriaAvg[i])} / ${cr.max}</b></div>`).join('')}</div></details>`;
   };
   const ranked = board.ranked.map(x => `<li><div class="row${x.rank <= 3 ? ' r' + x.rank : ''}"><span class="rk">${x.rank}</span>${avatar(x)}<span class="nm">${esc(x.name)}<small>${esc(subtitle(x))}</small>${chips(x)}<span class="score-meter"><span class="score-fill" style="width:${Math.min(100, x.avg)}%"></span></span></span><span class="sc">${fmt(x.avg)}<small>/ 100</small></span></div>${detail(x)}</li>`).join('');
@@ -160,7 +174,7 @@ function judgeView() {
   return signedInShell('JUDGE SCORING', header + (p ? scoreCard(p, list) : '<div class="card"><p class="muted">Select a contestant above to begin scoring.</p></div>'));
 }
 function whoBlock(p) {
-  const mem = p.type === 'team' && membersOf(p).length ? `<div class="muted">Team members: ${membersOf(p).map(esc).join(', ')}</div>` : '';
+  const mem = p.type === 'team' && membersOf(p).length ? `<div class="muted">Team members:<br>${membersHtml(p)}</div>` : '';
   return `<div class="who">${avatar(p)}<div><div class="muted">${typeTag(p)} Contestant No. ${p.no}</div><h2>${esc(p.name)}</h2><div class="muted">${p.character ? 'Cosplaying ' + esc(p.character) : ''}${p.section ? (p.character ? ' · ' : '') + esc(p.section) : ''}</div>${mem}</div></div>`;
 }
 function scoreCard(p, list) {
@@ -228,7 +242,7 @@ function adminView() {
   const draft = judgeDraft || slots, canRemove = draft.length > MIN_JUDGES;
   const judgeRows = draft.map((_, i) => `<div class="grid score-setting"><div><label>Judge ${i + 1} display name</label><input id="judge-name-${i}" value="${esc(draft[i].name || 'Judge ' + (i + 1))}"></div><div><label>Firebase Auth UID</label><input id="judge-uid-${i}" value="${esc(draft[i].uid || '')}" placeholder="Paste the user's Firebase UID"></div>${canRemove && i === draft.length - 1 ? `<div><button class="ghost danger" onclick="removeLastJudge()">Remove Judge ${i + 1}</button></div>` : ''}</div>`).join('');
 
-  const manage = people.map(p => editingId === p.id ? editForm(p) : `<div class="admin-person ${p.disqualified ? 'disqualified' : ''}"><div class="person-info">${p.photo ? `<img class="candidate-thumb" src="${esc(p.photo)}" alt="${esc(p.name)} photo">` : ''}<b>No. ${p.no} · ${esc(p.name)}</b><div class="muted">${esc(typeLabel(p))}${p.character ? ' · ' + esc(p.character) : ''}${p.type === 'team' && membersOf(p).length ? ' · ' + membersOf(p).map(esc).join(', ') : ''}</div><div class="${p.disqualified ? 'status-dq' : 'status-active'}">${p.disqualified ? 'DISQUALIFIED' : 'ACTIVE'}</div></div><div class="person-actions"><label class="muted">Photo <input type="file" accept="image/png,.png" onchange="replacePhoto('${p.id}',this.files[0])"></label><button class="ghost" onclick="startEdit('${p.id}')">Edit details</button><button class="ghost" onclick="toggleDQ('${p.id}',${!p.disqualified})">${p.disqualified ? 'Reinstate' : 'Disqualify'}</button><button class="ghost danger" onclick="removeContestant('${p.id}')">Remove</button></div></div>`).join('') || '<p class="muted">No contestants yet.</p>';
+  const manage = people.map(p => editingId === p.id ? editForm(p) : `<div class="admin-person ${p.disqualified ? 'disqualified' : ''}"><div class="person-info">${p.photo ? `<img class="candidate-thumb" src="${esc(p.photo)}" alt="${esc(p.name)} photo">` : ''}<b>No. ${p.no} · ${esc(p.name)}</b><div class="muted">${esc(typeLabel(p))}${p.character ? ' · ' + esc(p.character) : ''}${p.type === 'team' && membersOf(p).length ? ' · ' + esc(membersText(p)) : ''}</div>${p.music ? `<div class="muted">Music: ${musicHtml(p.music)}</div>` : ''}<div class="${p.disqualified ? 'status-dq' : 'status-active'}">${p.disqualified ? 'DISQUALIFIED' : 'ACTIVE'}</div></div><div class="person-actions"><label class="muted">Photo <input type="file" accept="image/png,.png" onchange="replacePhoto('${p.id}',this.files[0])"></label><button class="ghost" onclick="startEdit('${p.id}')">Edit details</button><button class="ghost" onclick="toggleDQ('${p.id}',${!p.disqualified})">${p.disqualified ? 'Reinstate' : 'Disqualify'}</button><button class="ghost danger" onclick="removeContestant('${p.id}')">Remove</button></div></div>`).join('') || '<p class="muted">No contestants yet.</p>';
 
   const cell = (x, i) => { const uid = judgeUids()[i]; return x.judgeDone[i] ? `${fmt(x.judgeTotals[i])}<br><button class="ghost" onclick="reopen('${x.id}','${uid}')">Reopen</button>` : '<span class="muted">waiting</span>'; };
   const resultRow = x => `<tr><td>${x.rank ?? '–'}</td><td>${x.no} · ${esc(x.name)}<br><small class="muted">${esc(typeLabel(x))}${x.character ? ' · ' + esc(x.character) : ''}</small></td>${slots.map((_, i) => `<td>${cell(x, i)}</td>`).join('')}<td><b>${x.avg === null ? '–' : fmt(x.avg)}</b></td></tr>`;
@@ -238,19 +252,22 @@ function adminView() {
 <div class="card backup-card"><h3>Backup and data export</h3><p class="muted">Download an Excel workbook with the results, every judge's criterion scores, the judges and the criteria.</p><button onclick="downloadCompleteScores()">Download Complete Scores (.xlsx)</button><span id="backup-export-msg" class="muted" aria-live="polite"></span></div>
 <div class="card"><h3>Event title and score visibility</h3><label for="event-title">Event title shown at the top of the site</label><input id="event-title" value="${esc(S.cfg?.event?.title || '')}" placeholder="${DEFAULT_TITLE}" maxlength="80"><button onclick="saveTitle()">Save title</button><span id="title-save-msg" class="err"></span><p class="muted">Scores are currently ${S.show ? 'visible to everyone' : 'hidden from the public'}.</p><button onclick="setVisibility(${!S.show})">${S.show ? 'Hide scores' : 'Show scores'}</button></div>
 <div class="card"><h3>The judges (${draft.length})</h3><p class="muted">Create each judge's user in Firebase Authentication first, then paste the UID. Saving assigns the judge role in the database. Minimum ${MIN_JUDGES}, maximum ${MAX_JUDGES}. Adding a judge means every contestant needs that judge's score before results are FINAL.</p>${judgeRows}<div class="btn-row"><button class="ghost" onclick="addJudgeRow()" ${draft.length >= MAX_JUDGES ? 'disabled' : ''}>+ Add another judge</button><button onclick="saveJudges()">Save judges</button></div><span id="judge-save-msg" class="err"></span></div>
-<div class="card candidate-entry"><h3>Add a contestant</h3><p class="muted">Add solo cosplayers and teams the same way. The PNG photo is optional.</p><div class="grid score-setting"><div><label for="new-no">Contestant number</label><input id="new-no" type="number" min="1" step="1" placeholder="e.g. 1"></div><div><label for="new-type">Entry type</label><select id="new-type"><option value="solo">Solo</option><option value="team">Team</option></select></div><div><label for="new-name">Cosplayer name or team name</label><input id="new-name" maxlength="100"></div><div><label for="new-character">Character and series (optional)</label><input id="new-character" maxlength="120" placeholder="e.g. Nezuko Kamado, Demon Slayer"></div><div><label for="new-members">Team members (teams only, separated by commas)</label><input id="new-members" maxlength="400"></div><div><label for="new-section">Section or school (optional)</label><input id="new-section" maxlength="80"></div><div><label for="new-photo">Photo (PNG only)</label><input id="new-photo" type="file" accept="image/png,.png"><small class="muted">PNG · maximum 5 MB</small></div></div><button id="add-btn" onclick="addContestant()">Add contestant</button><span id="add-msg" class="err"></span></div>
+<div class="card candidate-entry"><h3>Add a contestant</h3><p class="muted">Add solo cosplayers and teams the same way. The PNG photo is optional.</p><div class="grid score-setting"><div><label for="new-no">Contestant number</label><input id="new-no" type="number" min="1" step="1" placeholder="e.g. 1"></div><div><label for="new-type">Entry type</label><select id="new-type"><option value="solo">Solo</option><option value="team">Team</option></select></div><div><label for="new-name">Cosplayer name or team name</label><input id="new-name" maxlength="100"></div><div><label for="new-character">Character and series (optional)</label><input id="new-character" maxlength="120" placeholder="e.g. Nezuko Kamado, Demon Slayer"></div><div><label for="new-members">Team members (teams only, separated by commas)</label><input id="new-members" maxlength="400"></div><div><label for="new-section">Section or school (optional)</label><input id="new-section" maxlength="80"></div><div><label for="new-music">Music (link or where the file is, optional)</label><input id="new-music" maxlength="300" placeholder="e.g. https://youtu.be/... or In the drive"></div><div><label for="new-photo">Photo (PNG only)</label><input id="new-photo" type="file" accept="image/png,.png"><small class="muted">PNG · maximum 5 MB</small></div></div>${participantsBox('new-part', [])}<button id="add-btn" onclick="addContestant()">Add contestant</button><span id="add-msg" class="err"></span></div>
 <div class="card"><h3>Contestants</h3><p class="muted">Disqualified contestants are hidden from judges and from the leaderboard. Their scores are kept.</p>${manage}</div>
 <div class="card"><h3>Results and submissions</h3>${results}</div>
 <div class="card"><h3>Scoring criteria</h3><p class="muted">Fixed for every contestant. Every judge scores all five criteria.</p><ul>${CRITERIA.map(c => `<li><b>${esc(c.name)}</b> — ${c.max} points. ${esc(c.description)}</li>`).join('')}</ul></div>`);
 }
 function editForm(p) {
-  return `<div class="admin-person"><div style="width:100%"><b>Editing No. ${p.no}</b><div class="edit-row"><div><label>Entry type</label><select id="ed-type"><option value="solo" ${p.type !== 'team' ? 'selected' : ''}>Solo</option><option value="team" ${p.type === 'team' ? 'selected' : ''}>Team</option></select></div><div><label>Cosplayer name or team name</label><input id="ed-name" value="${esc(p.name)}" maxlength="100"></div><div><label>Character and series</label><input id="ed-character" value="${esc(p.character || '')}" maxlength="120"></div><div><label>Section or school</label><input id="ed-section" value="${esc(p.section || '')}" maxlength="80"></div><div class="wide"><label>Team members (commas)</label><input id="ed-members" value="${esc(p.members || '')}" maxlength="400"></div></div><div class="btn-row"><button onclick="saveEdit('${p.id}')">Save changes</button><button class="ghost" onclick="cancelEdit()">Cancel</button></div><div class="err" id="edit-msg"></div></div></div>`;
+  return `<div class="admin-person"><div style="width:100%"><b>Editing No. ${p.no}</b><div class="edit-row"><div><label>Entry type</label><select id="ed-type"><option value="solo" ${p.type !== 'team' ? 'selected' : ''}>Solo</option><option value="team" ${p.type === 'team' ? 'selected' : ''}>Team</option></select></div><div><label>Cosplayer name or team name</label><input id="ed-name" value="${esc(p.name)}" maxlength="100"></div><div><label>Character and series</label><input id="ed-character" value="${esc(p.character || '')}" maxlength="120"></div><div><label>Section or school</label><input id="ed-section" value="${esc(p.section || '')}" maxlength="80"></div><div class="wide"><label>Team members (commas)</label><input id="ed-members" value="${esc(p.members || '')}" maxlength="400"></div><div class="wide"><label>Music (link or where the file is)</label><input id="ed-music" value="${esc(p.music || '')}" maxlength="300"></div><div class="wide">${participantsBox('ed-part', p.type === 'team' ? participantsOf(p) : [])}</div></div><div class="btn-row"><button onclick="saveEdit('${p.id}')">Save changes</button><button class="ghost" onclick="cancelEdit()">Cancel</button></div><div class="err" id="edit-msg"></div></div></div>`;
 }
 const startEdit = id => { editingId = id; render(true); };
 const cancelEdit = () => { editingId = null; render(true); };
 async function saveEdit(id) {
   const name = $('#ed-name').value.trim(); if (!name) { $('#edit-msg').textContent = 'The name cannot be empty.'; return; }
-  try { await db.ref('cfg/contestants/' + id).update({ type: $('#ed-type').value, name, character: $('#ed-character').value.trim(), section: $('#ed-section').value.trim(), members: $('#ed-members').value.trim() }); editingId = null; render(true); }
+  const type = $('#ed-type').value, parts = type === 'team' ? readParticipants('ed-part') : [];
+  if (parts.some(x => !x.name)) { $('#edit-msg').textContent = 'Every participant needs a name.'; return; }
+  const typedMembers = $('#ed-members').value.trim();
+  try { await db.ref('cfg/contestants/' + id).update({ type, name, character: $('#ed-character').value.trim(), section: $('#ed-section').value.trim(), music: $('#ed-music').value.trim() || null, members: type === 'team' ? (parts.length ? parts.map(x => x.name).join(', ') : typedMembers) : '', participants: parts.length ? parts : null }); editingId = null; render(true); }
   catch (e) { $('#edit-msg').textContent = 'Could not save: ' + e.message; }
 }
 async function saveTitle() {
@@ -287,20 +304,25 @@ async function saveJudges() {
 }
 async function addContestant() {
   if (!isAdmin()) return;
-  const no = $('#new-no').value.trim(), type = $('#new-type').value, name = $('#new-name').value.trim(), character = $('#new-character').value.trim(), members = $('#new-members').value.trim(), section = $('#new-section').value.trim();
+  const no = $('#new-no').value.trim(), type = $('#new-type').value, name = $('#new-name').value.trim(), character = $('#new-character').value.trim(), members = $('#new-members').value.trim(), section = $('#new-section').value.trim(), music = $('#new-music').value.trim();
+  const parts = type === 'team' ? readParticipants('new-part') : [];
   const file = $('#new-photo').files?.[0] || null, msg = $('#add-msg'), btn = $('#add-btn');
   msg.className = 'err';
   if (!/^\d+$/.test(no) || Number(no) < 1) { msg.textContent = 'Enter a valid contestant number.'; return; }
   if (!name) { msg.textContent = 'Enter the cosplayer or team name.'; return; }
+  if (parts.some(x => !x.name)) { msg.textContent = 'Every participant needs a name.'; return; }
   if (allContestants().some(p => Number(p.no) === Number(no))) { msg.textContent = 'That contestant number is already used.'; return; }
   if (file && (file.type !== 'image/png' || !file.name.toLowerCase().endsWith('.png') || file.size > 5 * 1024 * 1024)) { msg.textContent = 'Choose a PNG image no larger than 5 MB.'; return; }
   btn.disabled = true; msg.className = 'muted'; msg.textContent = 'Saving contestant…';
   const id = 'c' + Number(no); let photoPath = null;
   try {
-    const rec = { id, no: Number(no), type, name, character, members: type === 'team' ? members : '', section, disqualified: false };
+    const rec = { id, no: Number(no), type, name, character, members: type === 'team' ? (parts.length ? parts.map(x => x.name).join(', ') : members) : '', section, disqualified: false };
+    if (music) rec.music = music;
+    if (parts.length) rec.participants = parts;
     if (file) { photoPath = `contestant-photos/${AUTH_USER.uid}/cosplay/${id}/${Date.now()}_${file.name.replace(/[^a-zA-Z0-9._-]/g, '_')}`; const ref = storage.ref(photoPath); await ref.put(file, { contentType: 'image/png' }); rec.photo = await ref.getDownloadURL(); rec.photoPath = photoPath; }
     await db.ref('cfg/contestants/' + id).set(rec);
-    ['#new-no', '#new-name', '#new-character', '#new-members', '#new-section', '#new-photo'].forEach(s => $(s).value = '');
+    ['#new-no', '#new-name', '#new-character', '#new-members', '#new-section', '#new-music', '#new-photo'].forEach(s => $(s).value = '');
+    $('#new-part-rows').innerHTML = '';
     msg.className = 'done'; msg.textContent = 'Contestant added.'; render(true);
   } catch (e) { if (photoPath) await storage.ref(photoPath).delete().catch(() => {}); msg.className = 'err'; msg.textContent = 'Could not add contestant: ' + e.message; }
   finally { const b = $('#add-btn'); if (b) b.disabled = false; }
@@ -336,14 +358,14 @@ function downloadCompleteScores() {
     const board = computeBoard(people.filter(p => !p.disqualified), uids, S.scores), byId = Object.fromEntries([...board.ranked, ...board.pending].map(x => [x.id, x]));
     const jn = i => slots[i].name || `Judge ${i + 1}`;
     const results = [[eventTitle() + ' — COMPLETE SCORE BACKUP'], ['Generated', new Date().toLocaleString('en-PH')], ['Status', board.final ? 'FINAL' : 'PROVISIONAL'], [],
-      ['Rank', 'No.', 'Entry type', 'Name', 'Character', 'Team members', 'Section', ...CRITERIA.map(c => `${c.name} avg (/${c.max})`), ...slots.map((_, i) => `${jn(i)} total (/100)`), 'Average score (/100)', 'Judges scored', 'Entry status']];
-    people.forEach(p => { const x = byId[p.id]; results.push([x?.rank ?? '', p.no, p.type === 'team' ? 'Team' : 'Solo', p.name, p.character || '', p.members || '', p.section || '', ...CRITERIA.map((_, i) => x && x.criteriaAvg[i] !== null ? Number(x.criteriaAvg[i].toFixed(2)) : ''), ...slots.map((_, i) => x && x.judgeTotals[i] !== null ? Number(x.judgeTotals[i].toFixed(2)) : ''), x && x.avg !== null ? Number(x.avg.toFixed(2)) : '', (x?.n || 0) + '/' + slots.length, p.disqualified ? 'DISQUALIFIED' : 'ACTIVE']); });
+      ['Rank', 'No.', 'Entry type', 'Name', 'Character', 'Team members', 'Section', 'Music', ...CRITERIA.map(c => `${c.name} avg (/${c.max})`), ...slots.map((_, i) => `${jn(i)} total (/100)`), 'Average score (/100)', 'Judges scored', 'Entry status']];
+    people.forEach(p => { const x = byId[p.id]; results.push([x?.rank ?? '', p.no, p.type === 'team' ? 'Team' : 'Solo', p.name, p.character || '', membersText(p), p.section || '', p.music || '', ...CRITERIA.map((_, i) => x && x.criteriaAvg[i] !== null ? Number(x.criteriaAvg[i].toFixed(2)) : ''), ...slots.map((_, i) => x && x.judgeTotals[i] !== null ? Number(x.judgeTotals[i].toFixed(2)) : ''), x && x.avg !== null ? Number(x.avg.toFixed(2)) : '', (x?.n || 0) + '/' + slots.length, p.disqualified ? 'DISQUALIFIED' : 'ACTIVE']); });
     const detail = [['No.', 'Name', 'Judge', 'Judge UID', ...CRITERIA.map(c => `${c.name} (/${c.max})`), 'Total (/100)', 'Submitted at']];
     people.forEach(p => slots.forEach((_, i) => { const uid = uids[i], raw = uid ? S.scores?.[p.id]?.[uid] : null, sh = readSheet(raw); detail.push([p.no, p.name, jn(i), uid || '', ...CRITERIA.map((_, k) => sh ? sh.c[k] : ''), sh ? sh.total : '', raw?.submittedAt ? new Date(raw.submittedAt).toLocaleString('en-PH') : '']); }));
     const judgesSheet = [['Position', 'Name', 'Firebase UID'], ...slots.map((_, i) => [`Judge ${i + 1}`, slots[i].name || '', slots[i].uid || ''])];
     const crit = [['No.', 'Criterion', 'Maximum points (weight)', 'Description'], ...CRITERIA.map((c, i) => [i + 1, c.name, c.max, c.description])];
     const add = (name, rows, widths, headerRow = 0) => { const ws = XLSX.utils.aoa_to_sheet(rows); ws['!cols'] = widths.map(w => ({ wch: w })); const end = XLSX.utils.decode_range(ws['!ref']).e.r; ws['!autofilter'] = { ref: `A${headerRow + 1}:${XLSX.utils.encode_col(widths.length - 1)}${end + 1}` }; XLSX.utils.book_append_sheet(wb, ws, name); };
-    add('Results', results, [7, 6, 11, 28, 28, 34, 18, 20, 20, 20, 20, 20, ...slots.map(() => 18), 20, 13, 14], 4);
+    add('Results', results, [7, 6, 11, 28, 28, 34, 18, 28, 20, 20, 20, 20, 20, ...slots.map(() => 18), 20, 13, 14], 4);
     add('All Judge Scores', detail, [6, 28, 20, 36, 22, 22, 22, 22, 22, 13, 22]);
     add('Judges', judgesSheet, [12, 26, 38]); add('Criteria', crit, [6, 36, 22, 80]);
     XLSX.writeFile(wb, `Cosplay-COMPLETE-SCORES-${new Date().toISOString().slice(0, 10)}.xlsx`);
