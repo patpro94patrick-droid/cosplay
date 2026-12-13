@@ -8,7 +8,7 @@ const DEFAULT_TITLE = 'Cosplay Competition';
 
 let db = null, auth = null, storage = null, AUTH_USER = null, ROLE = null, JUDGE_INDEX = null;
 let S = { cfg: null, scores: {}, show: true, ready: false, mine: {} }, message = '';
-let judgeDraft = null;
+let judgeDraft = null, justLocked = new Set();
 let selectedId = null, editingId = null, confettiDone = false, bgBuilt = false;
 const openIds = new Set();
 let scoresRef = null, scoresCb = null, mineRefs = {};
@@ -185,7 +185,7 @@ function judgeView() {
   const r = readyState(), list = r.list;
   if (!list.length) return signedInShell('JUDGE SCORING', '<div class="card"><p class="muted">No contestants have been added yet.</p></div>');
   const header = `<div class="card"><b id="prog-text">${r.complete} of ${list.length} contestants scored</b><div class="progress-line"><i id="prog-bar" style="width:${r.complete / list.length * 100}%"></i></div><p class="muted">Enter all five scores on every contestant's card. Your scores are saved on this device as you type. When every contestant is scored, a submit button appears at the bottom to send all your scores at once. Submitted scores are locked; only the administrator can reopen one.</p></div>`;
-  return signedInShell('JUDGE SCORING', header + `<div class="judge-grid">${list.map(p => scoreCard(p)).join('')}</div><div class="card jg-dock" id="submit-dock">${dockHtml()}</div>`);
+  return signedInShell('JUDGE SCORING', header + `<div class="judge-grid">${list.map((p, i) => scoreCard(p, i)).join('')}</div><div class="card jg-dock" id="submit-dock">${dockHtml()}</div>`);
 }
 /* One contestant's card in the judge grid: header, five score boxes, live total, submit. */
 function cardHead(p) {
@@ -193,11 +193,11 @@ function cardHead(p) {
   const sub = [p.character, p.section].filter(Boolean).map(esc).join(' · ');
   return `<div class="jg-head">${avatar(p)}<div class="jg-who"><div class="jg-kicker">${typeTag(p)}</div><h3>No. ${p.no} · ${esc(p.name)}</h3>${sub ? `<div class="jg-sub">${sub}</div>` : ''}</div></div>${mem}`;
 }
-function scoreCard(p) {
+function scoreCard(p, idx = 0) {
   const mine = S.mine[p.id];
   if (mine) {
     const sheet = readSheet(mine);
-    return `<section class="card jg-card locked">${cardHead(p)}${CRITERIA.map((cr, i) => `<div class="jg-crit"><label>${esc(cr.name)}<small>(max ${cr.max})</small></label><b class="jg-val">${sheet ? fmt(sheet.c[i]) : '–'}</b></div>`).join('')}<div class="jg-total">Your total <b>${sheet ? fmt(sheet.total) : '–'}</b><small>/ 100</small></div><div class="jg-locked">Submitted and locked ✓</div></section>`;
+    return `<section class="card jg-card locked ${justLocked.has(p.id) ? 'just-locked' : ''}" style="--i:${idx}">${cardHead(p)}${CRITERIA.map((cr, i) => `<div class="jg-crit"><label>${esc(cr.name)}<small>(max ${cr.max})</small></label><b class="jg-val">${sheet ? fmt(sheet.c[i]) : '–'}</b></div>`).join('')}<div class="jg-total">Your total <b>${sheet ? fmt(sheet.total) : '–'}</b><small>/ 100</small></div><div class="jg-locked">Submitted and locked ✓</div></section>`;
   }
   const vals = draftValues(p.id), ok = draftComplete(vals);
   return `<section class="card jg-card">${cardHead(p)}${CRITERIA.map((cr, i) => `<div class="jg-crit" title="${esc(cr.description)}"><label for="sc-${p.id}-${i}">${esc(cr.name)}<small>(max ${cr.max})</small></label><input id="sc-${p.id}-${i}" type="number" min="0" max="${cr.max}" step="0.01" inputmode="decimal" value="${esc(vals[i])}" oninput="editScore('${p.id}',${i},this.value)" onkeydown="scoreKey(event,this)"></div>`).join('')}<div class="jg-total">Your total <b id="tot-${p.id}">${fmt(draftTotal(vals))}</b><small>/ 100</small></div><p class="jg-state ${ok ? 'ok' : ''}" id="hint-${p.id}">${ok ? 'Complete ✓' : 'Enter all five scores.'}</p></section>`;
@@ -231,21 +231,34 @@ async function submitAll() {
     await db.ref().update(updates); // one atomic write: either every score is saved or none
     const d = getDraft(); r.todo.forEach(p => delete d[p.id]); setDraft(d);
     Object.assign(S.mine, mine);
-    render(true); celebrate();
+    justLocked = new Set(Object.keys(mine)); render(true); setTimeout(() => justLocked.clear(), 60); celebrate(r.todo.length);
   } catch (e) {
     if (btn) { btn.disabled = false; btn.textContent = 'SUBMIT ALL SCORES'; }
     if (err) err.textContent = `Submission failed (${e?.code || 'error'}): ${e?.message || e}. Nothing was saved. Check the database rules and that your account is saved as a judge.`;
   }
 }
-// Short confirmation animation after the database has accepted the score.
-function celebrate() {
-  document.getElementById('submission-crown-celebration')?.remove();
-  const o = document.createElement('div'); o.id = 'submission-crown-celebration'; o.setAttribute('role', 'status'); o.setAttribute('aria-live', 'polite');
-  o.innerHTML = '<div class="crown-stage"><div class="crown-orbit"></div><div class="crown-3d" aria-hidden="true">♛</div><div class="crown-burst"></div><div class="crown-message"><strong>SCORE SUBMITTED</strong><span>It is now on the leaderboard.</span></div></div>';
+// Confirmation animation after the database has accepted the scores: crown drop, light rings, confetti arc, count-up, tap to skip.
+function celebrate(count = 0) {
+  document.getElementById('submission-celebration')?.remove();
+  const reduce = matchMedia('(prefers-reduced-motion: reduce)').matches;
+  const colors = ['#dec26e', '#d5e279', '#fff6e8', '#e08ac9', '#f2a65a'];
+  const pieces = reduce ? '' : Array.from({ length: 72 }, (_, i) => {
+    const ang = (i / 72) * Math.PI * 2 + (i % 3) * 0.17, dist = 160 + (i * 37 % 260);
+    const x = Math.round(Math.cos(ang) * dist), up = -Math.round(120 + (i * 53 % 190)), fall = Math.round(180 + (i * 29 % 260));
+    return `<i style="--x:${x}px;--up:${up}px;--fall:${fall}px;--r:${(i * 83) % 720 - 360}deg;--d:${(i % 12) * 28}ms;--c:${colors[i % colors.length]};--w:${6 + (i % 3) * 2}px;--h:${9 + (i % 4) * 3}px"></i>`;
+  }).join('');
+  const o = document.createElement('div');
+  o.id = 'submission-celebration'; o.setAttribute('role', 'status'); o.setAttribute('aria-live', 'polite');
+  o.innerHTML = `<div class="cel-glow"></div><div class="cel-stage"><div class="cel-rings"><i></i><i></i><i></i></div><div class="cel-crown" aria-hidden="true">♛<span class="cel-shine"></span></div><div class="cel-confetti" aria-hidden="true">${pieces}</div><div class="cel-msg"><strong>SCORES SUBMITTED</strong><span><b class="cel-count">0</b> contestant${count === 1 ? '' : 's'} scored · now on the leaderboard</span><small>Tap anywhere to continue</small></div></div>`;
   document.body.appendChild(o);
-  setTimeout(() => o.classList.add('crown-explode'), 900);
-  setTimeout(() => o.classList.add('crown-fade'), 1700);
-  setTimeout(() => o.remove(), 2300);
+  const close = () => { o.classList.add('cel-out'); setTimeout(() => o.remove(), 500); };
+  o.addEventListener('click', close);
+  const el = o.querySelector('.cel-count'), t0 = performance.now(), dur = 900;
+  if (reduce || !count) el.textContent = count; else {
+    const tick = now => { const k = Math.min(1, (now - t0 - 700) / dur); el.textContent = Math.round(count * (1 - Math.pow(1 - Math.max(0, k), 3))); if (k < 1 && o.isConnected) requestAnimationFrame(tick); };
+    requestAnimationFrame(tick);
+  }
+  setTimeout(() => { if (o.isConnected) close(); }, reduce ? 2200 : 4200);
 }
 
 /* ---------- administrator ---------- */
