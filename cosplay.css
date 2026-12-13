@@ -98,3 +98,28 @@
 #app .part-row button,#app .part-box>button{width:auto;margin:0}
 #app .part-box>button{margin-top:4px}
 @media(max-width:620px){#app .part-row{grid-template-columns:minmax(0,1fr) auto}#app .part-row .p-char{grid-column:1/2}#app .part-row button{grid-row:1/3;grid-column:2}}
+
+/* Judge grid: every contestant as a card, 4 per row */
+body.judge-page main{width:min(1560px,100%)}
+#app .judge-grid{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:16px;margin-top:16px;align-items:stretch}
+#app .jg-card{display:flex;flex-direction:column;margin:0;padding:16px;min-width:0}
+#app .jg-card.locked{border-color:rgba(213,226,121,.5)!important}
+#app .jg-head{display:flex;align-items:center;gap:10px;margin-bottom:12px}
+#app .jg-head .av{flex:none;width:44px;height:44px;font-size:14px}
+#app .jg-who{min-width:0}
+#app .jg-who h3{margin:2px 0 0;font-size:16px;line-height:1.25;color:var(--palette-yellow)!important;overflow-wrap:anywhere}
+#app .jg-sub,#app .jg-members{font-size:12px;line-height:1.45;opacity:.85;overflow-wrap:anywhere}
+#app .jg-members{margin:-4px 0 12px;padding:8px 10px;border-radius:10px;background:rgba(255,246,232,.06)}
+#app .jg-crit{display:grid;grid-template-columns:minmax(0,1fr) 84px;gap:10px;align-items:center;margin-bottom:8px;padding:9px 10px;border:1px solid rgba(222,194,110,.28);border-radius:12px;background:rgba(170,60,146,.1)}
+#app .jg-crit label{margin:0;font-size:12px;font-weight:700;line-height:1.35;color:var(--palette-yellow)!important}
+#app .jg-crit label small{display:block;font-weight:500;color:var(--palette-cream)!important;opacity:.85}
+#app .jg-crit input{width:100%;margin:0;text-align:center}
+#app .jg-val{text-align:center;color:var(--palette-cream)!important;font-variant-numeric:tabular-nums}
+#app .jg-total{display:flex;align-items:baseline;gap:8px;margin-top:auto;padding:12px 12px;border-radius:12px;background:rgba(255,246,232,.08);font-weight:700;color:var(--palette-yellow)!important}
+#app .jg-total b{font-size:24px;font-variant-numeric:tabular-nums}
+#app .jg-total small{opacity:.7}
+#app .jg-foot button{width:100%;margin:12px 0 0}
+#app .jg-foot p{margin:6px 0 0;font-size:12px;text-align:center}
+#app .jg-locked{margin-top:10px;text-align:center;font-weight:700;color:var(--palette-teki)!important}
+@media(max-width:999px){#app .judge-grid{grid-template-columns:repeat(2,minmax(0,1fr))}}
+@media(max-width:639px){#app .judge-grid{grid-template-columns:minmax(0,1fr)}}

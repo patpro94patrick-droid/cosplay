@@ -92,6 +92,7 @@ function render(force = false) {
   const active_ = document.activeElement; if (!force && active_ && /INPUT|TEXTAREA|SELECT/.test(active_.tagName)) return;
   const route = (location.hash || '#/').replace('#/', '') || '';
   document.body.classList.toggle('leaderboard-page', route === '');
+  document.body.classList.toggle('judge-page', route === 'judge');
   if (route === '') ensureBackgroundEffects(); else removeBackgroundEffects();
   ['n0', 'n1', 'n2'].forEach((id, i) => { const el = $('#' + id); if (el) el.className = ((route === '' && i === 0) || (route === 'judge' && i === 1) || (route === 'admin' && i === 2)) ? 'on' : ''; });
   const bt = $('#brand-title'); if (bt) bt.textContent = eventTitle(); document.title = eventTitle() + ' | Live Leaderboard';
@@ -166,45 +167,41 @@ function judgeView() {
   if (!isJudge()) return noAccess('Judge access', 'This account is not saved as one of the judges. Contact the administrator.');
   const list = active();
   if (!list.length) return signedInShell('JUDGE SCORING', '<div class="card"><p class="muted">No contestants have been added yet.</p></div>');
-  if (selectedId && !list.some(p => p.id === selectedId)) selectedId = null;
   const done = list.filter(p => S.mine[p.id]).length;
-  const picker = list.map(p => `<button type="button" class="pick ${S.mine[p.id] ? 'done' : ''} ${selectedId === p.id ? 'on' : ''}" onclick="selectContestant('${p.id}')"><b>No. ${p.no} · ${esc(p.name)}</b><span>${esc(typeLabel(p))}${p.character ? ' · ' + esc(p.character) : ''}</span><span>${S.mine[p.id] ? 'Scored ✓' : 'Waiting for your score'}</span></button>`).join('');
-  const header = `<div class="card"><b>${done} of ${list.length} contestants scored by you</b><div class="progress-line"><i style="width:${done / list.length * 100}%"></i></div><p class="muted">Select a contestant, score all five criteria, then submit. Your score appears on the leaderboard right away. Submitted scores are locked; only the administrator can reopen one.</p><div class="picker">${picker}</div></div>`;
-  const p = list.find(x => x.id === selectedId);
-  return signedInShell('JUDGE SCORING', header + (p ? scoreCard(p, list) : '<div class="card"><p class="muted">Select a contestant above to begin scoring.</p></div>'));
+  const header = `<div class="card"><b>${done} of ${list.length} contestants scored by you</b><div class="progress-line"><i style="width:${done / list.length * 100}%"></i></div><p class="muted">Enter all five scores on a contestant's card, then press SUBMIT SCORE on that card. Your score appears on the leaderboard right away. Submitted scores are locked; only the administrator can reopen one.</p></div>`;
+  return signedInShell('JUDGE SCORING', header + `<div class="judge-grid">${list.map(p => scoreCard(p)).join('')}</div>`);
 }
-function whoBlock(p) {
-  const mem = p.type === 'team' && membersOf(p).length ? `<div class="muted">Team members:<br>${membersHtml(p)}</div>` : '';
-  return `<div class="who">${avatar(p)}<div><div class="muted">${typeTag(p)} Contestant No. ${p.no}</div><h2>${esc(p.name)}</h2><div class="muted">${p.character ? 'Cosplaying ' + esc(p.character) : ''}${p.section ? (p.character ? ' · ' : '') + esc(p.section) : ''}</div>${mem}</div></div>`;
+/* One contestant's card in the judge grid: header, five score boxes, live total, submit. */
+function cardHead(p) {
+  const mem = p.type === 'team' && membersOf(p).length ? `<div class="jg-members">${membersHtml(p)}</div>` : '';
+  const sub = [p.character, p.section].filter(Boolean).map(esc).join(' · ');
+  return `<div class="jg-head">${avatar(p)}<div class="jg-who"><div class="jg-kicker">${typeTag(p)}</div><h3>No. ${p.no} · ${esc(p.name)}</h3>${sub ? `<div class="jg-sub">${sub}</div>` : ''}</div></div>${mem}`;
 }
-function scoreCard(p, list) {
+function scoreCard(p) {
   const mine = S.mine[p.id];
-  const remaining = list.filter(x => !S.mine[x.id]).length;
   if (mine) {
     const sheet = readSheet(mine);
-    return `<section class="card score-candidate locked-sheet">${whoBlock(p)}<span class="done">Your score was submitted and locked</span><div class="criteria-grid" style="margin-top:12px">${CRITERIA.map((cr, i) => `<div class="crit"><label>${esc(cr.name)}</label><b>${sheet ? fmt(sheet.c[i]) : '–'} <span class="muted">/ ${cr.max}</span></b></div>`).join('')}<div class="tot">Your total <span>${sheet ? fmt(sheet.total) : '–'} <small>/ 100</small></span></div></div><div class="btn-row">${remaining ? `<button onclick="nextContestant()">Next contestant →</button>` : ''}<button class="ghost" onclick="location.hash='/'">View leaderboard</button></div>${remaining ? '' : '<p class="done">You have scored every contestant. Thank you!</p>'}</section>`;
+    return `<section class="card jg-card locked">${cardHead(p)}${CRITERIA.map((cr, i) => `<div class="jg-crit"><label>${esc(cr.name)}<small>(max ${cr.max})</small></label><b class="jg-val">${sheet ? fmt(sheet.c[i]) : '–'}</b></div>`).join('')}<div class="jg-total">Your total <b>${sheet ? fmt(sheet.total) : '–'}</b><small>/ 100</small></div><div class="jg-locked">Submitted and locked ✓</div></section>`;
   }
   const vals = draftValues(p.id), ok = draftComplete(vals);
-  return `<section class="card score-candidate score-form">${whoBlock(p)}<div class="criteria-grid">${CRITERIA.map((cr, i) => `<div class="crit"><label for="sc-${i}">${esc(cr.name)} <span class="muted">(max ${cr.max})</span><small class="muted">${esc(cr.description)}</small></label><div class="field"><input id="sc-${i}" type="number" min="0" max="${cr.max}" step="0.01" inputmode="decimal" value="${esc(vals[i])}" oninput="editScore('${p.id}',${i},this.value)"><span>/ ${cr.max}</span></div></div>`).join('')}<div class="tot">Your total <span><b id="live-total">${fmt(draftTotal(vals))}</b> <small>/ 100</small></span></div></div><div class="submit-dock"><button id="submit-score" onclick="submitScore('${p.id}')" ${ok ? '' : 'disabled'}>SUBMIT SCORE</button><p class="muted" id="submit-hint">${ok ? 'Ready to submit.' : 'Enter a score for every criterion (0 up to its maximum).'}</p><div class="err" id="score-error"></div></div></section>`;
+  return `<section class="card jg-card">${cardHead(p)}${CRITERIA.map((cr, i) => `<div class="jg-crit" title="${esc(cr.description)}"><label for="sc-${p.id}-${i}">${esc(cr.name)}<small>(max ${cr.max})</small></label><input id="sc-${p.id}-${i}" type="number" min="0" max="${cr.max}" step="0.01" inputmode="decimal" value="${esc(vals[i])}" oninput="editScore('${p.id}',${i},this.value)" onkeydown="scoreKey(event,this)"></div>`).join('')}<div class="jg-total">Your total <b id="tot-${p.id}">${fmt(draftTotal(vals))}</b><small>/ 100</small></div><div class="jg-foot"><button id="sub-${p.id}" onclick="submitScore('${p.id}')" ${ok ? '' : 'disabled'}>SUBMIT SCORE</button><p class="muted" id="hint-${p.id}">${ok ? 'Ready to submit.' : 'Enter all five scores.'}</p><div class="err" id="err-${p.id}"></div></div></section>`;
 }
-function selectContestant(id) { selectedId = id; render(true); }
-function nextContestant() {
-  const list = active(), idx = list.findIndex(p => p.id === selectedId);
-  const order = [...list.slice(idx + 1), ...list.slice(0, idx + 1)];
-  const next = order.find(p => !S.mine[p.id]);
-  selectedId = next ? next.id : null; render(true); window.scrollTo({ top: 0, behavior: 'smooth' });
+function scoreKey(e, el) {
+  if (e.key !== 'Enter') return; e.preventDefault();
+  const card = el.closest('.jg-card'), ins = [...card.querySelectorAll('input')], i = ins.indexOf(el);
+  (ins[i + 1] || card.querySelector('button'))?.focus();
 }
 function editScore(id, i, v) {
   const d = getDraft(); d[id] ??= {}; d[id][i] = v; setDraft(d);
   const vals = draftValues(id), ok = draftComplete(vals);
-  const t = $('#live-total'), b = $('#submit-score'), h = $('#submit-hint'), e = $('#score-error');
+  const t = $('#tot-' + id), b = $('#sub-' + id), h = $('#hint-' + id), e = $('#err-' + id);
   if (t) t.textContent = fmt(draftTotal(vals));
   if (b) b.disabled = !ok;
-  if (h) h.textContent = ok ? 'Ready to submit.' : 'Enter a score for every criterion (0 up to its maximum).';
+  if (h) h.textContent = ok ? 'Ready to submit.' : 'Enter all five scores.';
   if (e) e.textContent = '';
 }
 async function submitScore(id) {
-  const p = active().find(x => x.id === id), err = $('#score-error'), btn = $('#submit-score');
+  const p = active().find(x => x.id === id), err = $('#err-' + id), btn = $('#sub-' + id);
   if (!p || !isJudge() || S.mine[id]) return;
   const vals = draftValues(id);
   if (!draftComplete(vals)) { if (err) err.textContent = 'Enter a valid score for every criterion before submitting.'; return; }
