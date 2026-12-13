@@ -162,14 +162,30 @@ const draftValues = id => { const d = getDraft()[id] || {}; return CRITERIA.map(
 const draftTotal = vals => vals.reduce((a, v, i) => a + (validScore(v, i) ? Number(v) : 0), 0);
 const draftComplete = vals => vals.every((v, i) => validScore(v, i));
 
+/* Judges fill in every card first. One SUBMIT ALL button appears only when every contestant has all five scores. */
+function readyState() {
+  const list = active(), todo = list.filter(p => !S.mine[p.id]), ready = todo.filter(p => draftComplete(draftValues(p.id)));
+  return { list, todo, ready, all: todo.length > 0 && ready.length === todo.length, complete: list.length - todo.length + ready.length };
+}
+function dockHtml() {
+  const r = readyState();
+  if (!r.todo.length) return '<p class="done">You have scored every contestant. Thank you!</p>';
+  if (!r.all) return `<p class="muted">${r.ready.length} of ${r.todo.length} contestants fully scored. The submit button appears once every contestant has all five scores.</p>`;
+  return `<button id="submit-all" onclick="submitAll()">SUBMIT ALL SCORES</button><p class="muted">All ${r.todo.length} contestants are scored. Check your scores, then submit. You cannot change them after submitting.</p><div class="err" id="submit-err"></div>`;
+}
+function refreshDock() {
+  const r = readyState(), dock = $('#submit-dock'), t = $('#prog-text'), b = $('#prog-bar');
+  if (dock) dock.innerHTML = dockHtml();
+  if (t) t.textContent = `${r.complete} of ${r.list.length} contestants scored`;
+  if (b) b.style.width = (r.list.length ? r.complete / r.list.length * 100 : 0) + '%';
+}
 function judgeView() {
   if (!AUTH_USER) return loginView('judge');
   if (!isJudge()) return noAccess('Judge access', 'This account is not saved as one of the judges. Contact the administrator.');
-  const list = active();
+  const r = readyState(), list = r.list;
   if (!list.length) return signedInShell('JUDGE SCORING', '<div class="card"><p class="muted">No contestants have been added yet.</p></div>');
-  const done = list.filter(p => S.mine[p.id]).length;
-  const header = `<div class="card"><b>${done} of ${list.length} contestants scored by you</b><div class="progress-line"><i style="width:${done / list.length * 100}%"></i></div><p class="muted">Enter all five scores on a contestant's card, then press SUBMIT SCORE on that card. Your score appears on the leaderboard right away. Submitted scores are locked; only the administrator can reopen one.</p></div>`;
-  return signedInShell('JUDGE SCORING', header + `<div class="judge-grid">${list.map(p => scoreCard(p)).join('')}</div>`);
+  const header = `<div class="card"><b id="prog-text">${r.complete} of ${list.length} contestants scored</b><div class="progress-line"><i id="prog-bar" style="width:${r.complete / list.length * 100}%"></i></div><p class="muted">Enter all five scores on every contestant's card. Your scores are saved on this device as you type. When every contestant is scored, a submit button appears at the bottom to send all your scores at once. Submitted scores are locked; only the administrator can reopen one.</p></div>`;
+  return signedInShell('JUDGE SCORING', header + `<div class="judge-grid">${list.map(p => scoreCard(p)).join('')}</div><div class="card jg-dock" id="submit-dock">${dockHtml()}</div>`);
 }
 /* One contestant's card in the judge grid: header, five score boxes, live total, submit. */
 function cardHead(p) {
@@ -184,39 +200,41 @@ function scoreCard(p) {
     return `<section class="card jg-card locked">${cardHead(p)}${CRITERIA.map((cr, i) => `<div class="jg-crit"><label>${esc(cr.name)}<small>(max ${cr.max})</small></label><b class="jg-val">${sheet ? fmt(sheet.c[i]) : '–'}</b></div>`).join('')}<div class="jg-total">Your total <b>${sheet ? fmt(sheet.total) : '–'}</b><small>/ 100</small></div><div class="jg-locked">Submitted and locked ✓</div></section>`;
   }
   const vals = draftValues(p.id), ok = draftComplete(vals);
-  return `<section class="card jg-card">${cardHead(p)}${CRITERIA.map((cr, i) => `<div class="jg-crit" title="${esc(cr.description)}"><label for="sc-${p.id}-${i}">${esc(cr.name)}<small>(max ${cr.max})</small></label><input id="sc-${p.id}-${i}" type="number" min="0" max="${cr.max}" step="0.01" inputmode="decimal" value="${esc(vals[i])}" oninput="editScore('${p.id}',${i},this.value)" onkeydown="scoreKey(event,this)"></div>`).join('')}<div class="jg-total">Your total <b id="tot-${p.id}">${fmt(draftTotal(vals))}</b><small>/ 100</small></div><div class="jg-foot"><button id="sub-${p.id}" onclick="submitScore('${p.id}')" ${ok ? '' : 'disabled'}>SUBMIT SCORE</button><p class="muted" id="hint-${p.id}">${ok ? 'Ready to submit.' : 'Enter all five scores.'}</p><div class="err" id="err-${p.id}"></div></div></section>`;
+  return `<section class="card jg-card">${cardHead(p)}${CRITERIA.map((cr, i) => `<div class="jg-crit" title="${esc(cr.description)}"><label for="sc-${p.id}-${i}">${esc(cr.name)}<small>(max ${cr.max})</small></label><input id="sc-${p.id}-${i}" type="number" min="0" max="${cr.max}" step="0.01" inputmode="decimal" value="${esc(vals[i])}" oninput="editScore('${p.id}',${i},this.value)" onkeydown="scoreKey(event,this)"></div>`).join('')}<div class="jg-total">Your total <b id="tot-${p.id}">${fmt(draftTotal(vals))}</b><small>/ 100</small></div><p class="jg-state ${ok ? 'ok' : ''}" id="hint-${p.id}">${ok ? 'Complete ✓' : 'Enter all five scores.'}</p></section>`;
 }
 function scoreKey(e, el) {
   if (e.key !== 'Enter') return; e.preventDefault();
   const card = el.closest('.jg-card'), ins = [...card.querySelectorAll('input')], i = ins.indexOf(el);
-  (ins[i + 1] || card.querySelector('button'))?.focus();
+  (ins[i + 1] || card.nextElementSibling?.querySelector('input'))?.focus();
 }
 function editScore(id, i, v) {
   const d = getDraft(); d[id] ??= {}; d[id][i] = v; setDraft(d);
   const vals = draftValues(id), ok = draftComplete(vals);
-  const t = $('#tot-' + id), b = $('#sub-' + id), h = $('#hint-' + id), e = $('#err-' + id);
+  const t = $('#tot-' + id), h = $('#hint-' + id);
   if (t) t.textContent = fmt(draftTotal(vals));
-  if (b) b.disabled = !ok;
-  if (h) h.textContent = ok ? 'Ready to submit.' : 'Enter all five scores.';
-  if (e) e.textContent = '';
+  if (h) { h.textContent = ok ? 'Complete ✓' : 'Enter all five scores.'; h.classList.toggle('ok', ok); }
+  refreshDock();
 }
-async function submitScore(id) {
-  const p = active().find(x => x.id === id), err = $('#err-' + id), btn = $('#sub-' + id);
-  if (!p || !isJudge() || S.mine[id]) return;
-  const vals = draftValues(id);
-  if (!draftComplete(vals)) { if (err) err.textContent = 'Enter a valid score for every criterion before submitting.'; return; }
-  const c = vals.map(Number), total = c.reduce((a, b) => a + b, 0);
-  if (!confirm(`Submit your score for No. ${p.no} · ${p.name}?\n\nTotal: ${fmt(total)} / 100\nYou cannot change it after submitting.`)) return;
+async function submitAll() {
+  const r = readyState(), err = $('#submit-err'), btn = $('#submit-all');
+  if (!isJudge() || !r.all) return;
+  if (!confirm(`Submit your scores for all ${r.todo.length} contestants?\n\nYou cannot change them after submitting.`)) return;
   if (btn) { btn.disabled = true; btn.textContent = 'Submitting…'; }
   if (err) err.textContent = '';
+  const updates = {}, mine = {};
+  r.todo.forEach(p => {
+    const c = draftValues(p.id).map(Number);
+    updates[`scores/${p.id}/${AUTH_USER.uid}`] = { c, submittedAt: firebase.database.ServerValue.TIMESTAMP };
+    mine[p.id] = { c, submittedAt: Date.now() };
+  });
   try {
-    await db.ref(`scores/${id}/${AUTH_USER.uid}`).set({ c, submittedAt: firebase.database.ServerValue.TIMESTAMP });
-    const d = getDraft(); delete d[id]; setDraft(d);
-    S.mine[id] = { c, submittedAt: Date.now() };
+    await db.ref().update(updates); // one atomic write: either every score is saved or none
+    const d = getDraft(); r.todo.forEach(p => delete d[p.id]); setDraft(d);
+    Object.assign(S.mine, mine);
     render(true); celebrate();
   } catch (e) {
-    if (btn) { btn.disabled = false; btn.textContent = 'SUBMIT SCORE'; }
-    if (err) err.textContent = `Submission failed (${e?.code || 'error'}): ${e?.message || e}. Check the database rules and that your account is saved as a judge.`;
+    if (btn) { btn.disabled = false; btn.textContent = 'SUBMIT ALL SCORES'; }
+    if (err) err.textContent = `Submission failed (${e?.code || 'error'}): ${e?.message || e}. Nothing was saved. Check the database rules and that your account is saved as a judge.`;
   }
 }
 // Short confirmation animation after the database has accepted the score.

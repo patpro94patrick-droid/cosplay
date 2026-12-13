@@ -123,3 +123,10 @@ body.judge-page main{width:min(1560px,100%)}
 #app .jg-locked{margin-top:10px;text-align:center;font-weight:700;color:var(--palette-teki)!important}
 @media(max-width:999px){#app .judge-grid{grid-template-columns:repeat(2,minmax(0,1fr))}}
 @media(max-width:639px){#app .judge-grid{grid-template-columns:minmax(0,1fr)}}
+
+/* One submit for all scores */
+#app .jg-state{margin:10px 0 0;font-size:12px;text-align:center;opacity:.75}
+#app .jg-state.ok{color:var(--palette-teki)!important;opacity:1;font-weight:700}
+#app .jg-dock{position:sticky;bottom:12px;z-index:5;margin-top:16px;text-align:center;backdrop-filter:blur(8px)}
+#app .jg-dock p{margin:6px 0 0}
+#app .jg-dock button{width:min(420px,100%);margin:0 auto;font-size:16px;letter-spacing:.04em}
