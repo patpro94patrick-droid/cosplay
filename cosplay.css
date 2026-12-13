@@ -1,0 +1,93 @@
+/* Cosplay-specific components. Builds on the DELIC8 palette defined at the end of styles.css. */
+
+/* Leader / champion spotlight */
+#app .spot{position:relative;display:grid;grid-template-columns:auto minmax(0,1fr) auto;gap:20px;align-items:center;margin:0 0 20px;padding:clamp(18px,3vw,28px);overflow:hidden;border-radius:22px;border:1px solid rgba(232,111,100,.55)!important;background:linear-gradient(120deg,rgba(232,111,100,.24),rgba(170,60,146,.2) 55%,rgba(75,60,84,.5))!important;box-shadow:0 18px 48px rgba(15,8,20,.3),inset 0 1px rgba(255,255,255,.14)}
+#app .spot .av{width:96px;height:96px;font-size:30px;border:3px solid var(--palette-yellow)}
+#app .spot-kicker{display:flex;align-items:center;gap:8px;flex-wrap:wrap;font:700 13px var(--body);letter-spacing:.06em;color:var(--palette-teki)!important}
+#app .spot h2{margin:4px 0 2px;font-size:clamp(24px,4.2vw,38px)}
+#app .spot-sub{margin:0;font-size:14px}
+#app .spot-score{text-align:right;color:var(--palette-yellow)!important;font:800 clamp(34px,6vw,54px)/1 var(--body);font-variant-numeric:tabular-nums}
+#app .spot-score small{display:block;margin-top:6px;font:500 12px var(--body)}
+#app .spot.final{border-color:var(--palette-yellow)!important;box-shadow:0 0 0 1px rgba(222,194,110,.4),0 22px 60px rgba(222,194,110,.18)}
+
+/* Tags */
+#app .tag{display:inline-flex;align-items:center;padding:2px 10px;border-radius:99px;border:1px solid;font:700 11px var(--body);letter-spacing:.04em;white-space:nowrap}
+#app .tag.solo{border-color:rgba(232,111,100,.7);background:rgba(232,111,100,.16);color:#FFD9D3!important}
+#app .tag.team{border-color:rgba(213,226,121,.7);background:rgba(213,226,121,.14);color:var(--palette-teki)!important}
+#app .tag.live{border-color:rgba(232,111,100,.7);background:rgba(232,111,100,.16);color:#FFD9D3!important}
+#app .tag.fin{border-color:rgba(213,226,121,.7);background:rgba(213,226,121,.14);color:var(--palette-teki)!important}
+
+/* Ranking list */
+#app .board-card{padding:clamp(16px,2.5vw,25px)}
+#app .board-top{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap;margin-bottom:14px}
+#app .tbl>li{list-style:none;margin:0}
+#app .tbl .row{margin:8px 0 0}
+#app .tbl .row .rk{color:var(--palette-cream)!important;opacity:.85}
+#app .tbl .row.r1 .rk{color:#F5E4A6!important;opacity:1;font-size:21px}
+#app .tbl .row.r2 .rk{color:#E8E4F0!important;opacity:1;font-size:19px}
+#app .tbl .row.r3 .rk{color:#F2A58F!important;opacity:1;font-size:18px}
+#app .tbl .row.r1{border-color:rgba(245,228,166,.6)!important;background:rgba(222,194,110,.14)!important}
+#app .row .nm small{display:block;margin-top:1px;line-height:1.4}
+#app .row .nm .score-meter{max-width:340px}
+#app .row .sc small{display:block;font:500 11px var(--body)}
+#app .row.pending .sc{font-size:13px;font-weight:600;opacity:.8}
+#app .chips{align-items:center}
+#app .jc{border-color:rgba(255,246,232,.25)!important;color:rgba(255,246,232,.7)!important}
+#app .jc.on{border-color:rgba(213,226,121,.7)!important;background:rgba(213,226,121,.16)!important;color:var(--palette-teki)!important}
+#app .bd{margin:6px 0 0;padding:0 12px}
+#app .bd summary{cursor:pointer;padding:7px 0;font:600 12px var(--body);opacity:.85;list-style:none}
+#app .bd summary::-webkit-details-marker{display:none}
+#app .bd summary:before{content:"+";display:inline-block;width:16px;color:var(--palette-yellow)}
+#app .bd[open] summary:before{content:"–"}
+#app .bd-body{padding:4px 0 12px}
+#app .crit-bar{display:grid;grid-template-columns:minmax(0,1.5fr) minmax(80px,1fr) 70px;gap:12px;align-items:center;padding:5px 0;font-size:13px}
+#app .crit-bar .track{height:6px;border-radius:99px;background:rgba(255,246,232,.16);overflow:hidden}
+#app .crit-bar .track i{display:block;height:100%;border-radius:inherit;background:linear-gradient(90deg,var(--palette-lipstick),var(--palette-fruit),var(--palette-yellow))}
+#app .crit-bar b{text-align:right;color:var(--palette-yellow)!important;font-variant-numeric:tabular-nums}
+#app .team-members{margin:2px 0 8px;font-size:13px}
+
+/* How scoring works */
+#app .rubric{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:10px;margin-top:12px}
+#app .rubric div{padding:12px;border:1px solid rgba(222,194,110,.28);border-radius:12px;background:rgba(170,60,146,.1)}
+#app .rubric b{display:block;color:var(--palette-yellow)!important;font:800 24px var(--body)}
+#app .rubric span{display:block;font-size:12px;line-height:1.4}
+
+/* Judge flow */
+#app .picker{display:grid;grid-template-columns:repeat(auto-fill,minmax(220px,1fr));gap:10px;margin-top:12px}
+#app button.pick{display:flex;flex-direction:column;align-items:flex-start;gap:3px;width:100%;margin:0;padding:12px 14px;text-align:left;border-radius:12px;color:var(--palette-cream)!important;background:rgba(170,60,146,.14)!important;border:1px solid rgba(222,194,110,.3)!important;box-shadow:none!important;font-weight:600}
+#app button.pick b{color:var(--palette-yellow)!important;font-size:14px}
+#app button.pick span{font-size:12px;font-weight:500;opacity:.85}
+#app button.pick.on{border-color:var(--palette-yellow)!important;background:rgba(222,194,110,.18)!important}
+#app button.pick.done{border-color:rgba(213,226,121,.6)!important}
+#app button.pick.done span{color:var(--palette-teki)!important;opacity:1}
+#app .progress-line{height:8px;margin-top:10px;border-radius:99px;background:rgba(255,246,232,.16);overflow:hidden}
+#app .progress-line i{display:block;height:100%;background:linear-gradient(90deg,var(--palette-lipstick),var(--palette-yellow),var(--palette-teki));transition:width .35s ease}
+#app .score-form .crit{margin:0 0 12px}
+#app .score-form .crit small{display:block;margin-top:2px;font-weight:400}
+#app .score-form .crit .field{display:flex;align-items:center;gap:10px;margin-top:8px}
+#app .score-form .crit .field input{margin:0;max-width:130px}
+#app .score-form .crit .field span{font-size:13px;opacity:.8}
+#app .locked-sheet{border-color:rgba(213,226,121,.5)!important}
+#app .btn-row{display:flex;gap:10px;flex-wrap:wrap}
+#app .btn-row button{width:auto;flex:1 1 200px}
+
+/* Admin */
+#app .matrix td,#app .matrix th{text-align:center;vertical-align:middle}
+#app .matrix td:first-child,#app .matrix th:first-child{text-align:left}
+#app .matrix button{width:auto;margin:0;padding:5px 10px;font-size:11px}
+#app .edit-row{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px;margin-top:12px}
+#app .edit-row .wide{grid-column:1/-1}
+
+/* Confetti variety */
+.winner-confetti:nth-child(3n){background:#E86F64}
+.winner-confetti:nth-child(3n+1){background:#D5E279}
+.winner-confetti:nth-child(5n){background:#AA3C92}
+
+@media(max-width:760px){
+  #app .spot{grid-template-columns:auto minmax(0,1fr);}
+  #app .spot-score{grid-column:1/-1;text-align:left}
+  #app .rubric{grid-template-columns:repeat(2,minmax(0,1fr))}
+  #app .crit-bar{grid-template-columns:minmax(0,1fr) 62px}
+  #app .crit-bar .track{grid-column:1/-1;grid-row:2}
+  #app .edit-row{grid-template-columns:minmax(0,1fr)}
+}

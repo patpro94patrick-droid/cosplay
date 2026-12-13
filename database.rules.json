@@ -1,0 +1,57 @@
+{
+  "rules": {
+    "roles": {
+      ".read": "auth != null && root.child('roles').child(auth.uid).child('role').val() === 'admin'",
+      "$uid": {
+        ".read": "auth != null && (auth.uid === $uid || (root.child('roles').child(auth.uid).child('role').val() === 'admin'))",
+        ".write": "auth != null && root.child('roles').child(auth.uid).child('role').val() === 'admin'"
+      }
+    },
+    "cfg": {
+      ".read": true,
+      ".write": "auth != null && root.child('roles').child(auth.uid).child('role').val() === 'admin'"
+    },
+    "show": {
+      ".read": true,
+      ".write": "auth != null && root.child('roles').child(auth.uid).child('role').val() === 'admin'"
+    },
+    "scores": {
+      ".read": "root.child('show').val() !== false || (auth != null && root.child('roles').child(auth.uid).child('role').val() === 'admin')",
+      ".write": "auth != null && root.child('roles').child(auth.uid).child('role').val() === 'admin'",
+      "$cid": {
+        "$uid": {
+          ".read": "auth != null && auth.uid === $uid",
+          ".write": "auth != null && auth.uid === $uid && root.child('roles').child(auth.uid).child('role').val() === 'judge' && !data.exists() && newData.exists()",
+          ".validate": "newData.hasChildren(['c','submittedAt']) && root.child('cfg').child('contestants').child($cid).exists() && root.child('cfg').child('contestants').child($cid).child('disqualified').val() !== true",
+          "c": {
+            "0": {
+              ".validate": "newData.isNumber() && newData.val() >= 0 && newData.val() <= 30"
+            },
+            "1": {
+              ".validate": "newData.isNumber() && newData.val() >= 0 && newData.val() <= 25"
+            },
+            "2": {
+              ".validate": "newData.isNumber() && newData.val() >= 0 && newData.val() <= 20"
+            },
+            "3": {
+              ".validate": "newData.isNumber() && newData.val() >= 0 && newData.val() <= 15"
+            },
+            "4": {
+              ".validate": "newData.isNumber() && newData.val() >= 0 && newData.val() <= 10"
+            },
+            ".validate": "newData.hasChildren(['0','1','2','3','4'])",
+            "$other": {
+              ".validate": false
+            }
+          },
+          "submittedAt": {
+            ".validate": "newData.isNumber()"
+          },
+          "$other": {
+            ".validate": false
+          }
+        }
+      }
+    }
+  }
+}

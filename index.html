@@ -1,0 +1,31 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="theme-color" content="#4B3C54">
+<meta name="description" content="Official live leaderboard and judging portal for the cosplay competition.">
+<title>Cosplay Competition | Live Leaderboard</title>
+<link href="https://fonts.googleapis.com/css2?family=Cinzel:wght@500;700&family=Cormorant+Garamond:ital,wght@0,500;0,700;1,500&family=Jost:wght@400;600&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="styles.css">
+<link rel="stylesheet" href="animations.css">
+<link rel="stylesheet" href="cosplay.css">
+</head>
+<body>
+<header>
+  <div class="brand"><svg viewBox="0 0 32 32" fill="currentColor" aria-hidden="true"><path d="M3 24 1.5 9l7 6L16 5l7.5 10 7-6L29 24z"/><rect x="3" y="26" width="26" height="3" rx="1"/></svg><span id="brand-title">Cosplay Competition</span></div>
+  <nav><a href="#/" id="n0">Leaderboard</a><a href="#/judge" id="n1">Judge</a><a href="#/admin" id="n2">Admin</a></nav>
+  <span id="conn">Connecting</span>
+</header>
+<main id="app"><p class="muted">Loading</p></main>
+
+<script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-database-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-auth-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-storage-compat.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js"></script>
+<script src="firebase-config.js"></script>
+<script src="scoring.js"></script>
+<script src="app.js"></script>
+</body>
+</html>

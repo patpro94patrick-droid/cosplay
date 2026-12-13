@@ -1,0 +1,10 @@
+rules_version = '2';
+service firebase.storage {
+  match /b/{bucket}/o {
+    function signedInAs(userId) { return request.auth != null && request.auth.uid == userId; }
+    match /contestant-photos/{userId}/{category}/{contestantId}/{fileName} {
+      allow read: if true;
+      allow write: if signedInAs(userId) && (request.resource == null || (request.resource.size <= 5 * 1024 * 1024 && request.resource.contentType.matches('image/(png|jpeg|webp|gif)')));
+    }
+  }
+}

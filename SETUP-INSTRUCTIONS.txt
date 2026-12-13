@@ -1,0 +1,61 @@
+COSPLAY COMPETITION LIVE LEADERBOARD: SETUP
+
+HOW SCORING WORKS
+- Three or more judges (3 to 10; use "+ Add another judge" in Admin). Every judge scores ALL five criteria for EVERY contestant (solo or team).
+- Criteria and weights (the weight is the maximum points for that criterion):
+    Costume Accuracy and Presentation   30
+    Creativity and Craftsmanship        25
+    Character Portrayal                 20
+    Stage Presence and Confidence       15
+    Performance and Entertainment       10
+- A judge's total = sum of the five scores (max 100).
+- A contestant's final score = average of all the judges' totals. Highest average wins.
+- One category only. Contestants with the same average (to 2 decimals) share a rank.
+- A contestant not yet scored by every judge is provisional (average of the judges so far).
+  Results become FINAL when every judge has scored every active contestant.
+
+1. FIREBASE PROJECT
+Use a NEW Firebase project for this site (it uses the same top-level data names as the
+Mr. and Ms. site, so sharing a project would clash and publishing these rules would replace
+the old ones).
+- Create the project, add a Web App, and paste its config into firebase-config.js.
+- Build > Realtime Database > Create database.
+- Build > Storage > Get started (only needed for contestant photos).
+- Build > Authentication > Sign-in method > enable Email/Password.
+
+2. ACCOUNTS
+Authentication > Users: create 1 admin and 3 judges (unique email + password each).
+Copy each user's UID.
+
+3. ADMIN ROLE
+Realtime Database > Data: add   roles / ADMIN_UID / role = "admin"
+
+4. RULES
+- Realtime Database > Rules: paste database.rules.json and Publish.
+- Storage > Rules: paste storage.rules and Publish.
+
+5. DEPLOY
+Upload every file in this folder to the root of a GitHub Pages repository
+(index.html, app.js, scoring.js, styles.css, animations.css, cosplay.css, firebase-config.js, ...).
+
+6. SET UP THE EVENT (site > #/admin, sign in as admin)
+- "Event title": type the event name and Save title.
+- "The judges": enter each judge's name and UID. Tap "+ Add another judge" for a 4th, 5th... judge, then Save judges.
+  The admin account cannot also be a judge: a new judge needs their own Firebase user.
+- "Add a contestant": number, Solo or Team, name (cosplayer or team name), character/series,
+  team members (teams only), optional PNG photo.
+
+7. JUDGING (judges use #/judge)
+- Sign in, tap a contestant, enter the five scores, SUBMIT SCORE.
+- The score appears on the public leaderboard immediately. Tap "Next contestant" to continue.
+- Submitted scores are locked. Admin can reopen one from "Results and submissions".
+- The admin tab does NOT need to stay open: the leaderboard calculates directly from the scores.
+
+NOTES
+- Hide scores: Admin > "Hide scores" blocks public reading of scores until you press Show scores
+  (good for a reveal at the end).
+- While scores are shown, individual judge sheets are readable from the database by anyone who
+  inspects the network traffic. The website itself only displays averages and criteria averages.
+- Disqualifying a contestant hides them but keeps their scores. Removing deletes their scores.
+- Admin > "Download Complete Scores (.xlsx)" makes a backup of everything.
+- Do not put passwords or service-account keys in this project.

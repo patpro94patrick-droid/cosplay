@@ -1,0 +1,4 @@
+/* Subtle event ambience; core layout and responsive styling live in styles.css. */
+.winner-confetti{position:absolute;left:50%;top:50%;width:7px;height:10px;border-radius:2px;background:#d6ad54;pointer-events:none;animation:confettiFly 1.5s ease-out forwards;animation-delay:var(--delay,0s)}
+@keyframes confettiFly{0%{opacity:1;transform:translate(-50%,-50%) scale(1)}100%{opacity:0;transform:translate(calc(-50% + var(--dx)),calc(-50% + var(--dy))) rotate(240deg) scale(.6)}}
+@media(prefers-reduced-motion:reduce){.winner-confetti{display:none}}
